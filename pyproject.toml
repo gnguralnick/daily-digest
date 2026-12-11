@@ -1,6 +1,6 @@
 [project]
 name = "daily-digest"
-version = "0.1.0"
+version = "0.1.1"
 description = "AI-powered digest of your unread Gmail: categorized, summarized, and triageable"
 readme = "README.md"
 requires-python = ">=3.12"

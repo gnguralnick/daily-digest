@@ -7,7 +7,7 @@ program = "daily-digest"
 # hour (DAILY_DIGEST_REFRESH_SECONDS) so the digest is current when it is opened,
 # and a stop would lose that refresh.
 stop_when_no_windows = false
-version = "0.1.0"
+version = "0.1.1"
 verified_template = "minds-v0.11.5"
 
 # How the program starts the app. The Gmail inboxes the digest reads are listed in

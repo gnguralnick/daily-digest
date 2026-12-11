@@ -10,6 +10,8 @@ Or paste this into a workspace's chat:
 
     /install-app https://github.com/gnguralnick/daily-digest
 
+![The morning digest: the emails that need you as full cards, each with its own to-do, action buttons and Keep / Archive / Trash choice](docs/images/digest-overview.png)
+
 ## Why you would want it
 
 An inbox mixes the two emails that need you with forty that do not. Daily Digest
@@ -34,6 +36,10 @@ The page is sorted into sections, sized to how much each kind of mail deserves:
 - **Events**: every event from every email, deduplicated into one list by day.
 - **Receipts**, **Notices** (security, travel, bills, ...), **Recruiting** and
   **Promotions**, one line per sender.
+
+![Work and Reading: one line per pull request with its state, a CI failure, and a newsletter's articles with Read later](docs/images/digest-work-reading.png)
+
+![Events from every email in one list by day, with the emails they came from](docs/images/digest-events.png)
 
 Every line opens to the full email and its original. Each one has its own
 **Keep / Archive / Receipts / Trash** choice and **Dismiss**: the choice is
