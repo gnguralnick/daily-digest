@@ -1,0 +1,34 @@
+<div class="fab-stack">
+  <button class="rl-fab empty" id="open-eventlist" aria-label="Open saved events">
+    <span class="rl-fab-label">Events</span>
+    <span class="rl-fab-count" id="ev-count">0</span>
+  </button>
+  <button class="rl-fab empty" id="open-readinglist" aria-label="Open reading list">
+    <span class="rl-fab-label">Reading list</span>
+    <span class="rl-fab-count" id="rl-count">0</span>
+  </button>
+</div>
+
+<div class="modal rl" id="rl-modal">
+  <div class="panel">
+    <div class="bar">
+      <span>Reading list</span>
+      <button class="rl-openall" id="rl-openall" hidden>Open all</button>
+      <button class="rl-clearall" id="rl-clearall" hidden>Remove all</button>
+      <button class="x" id="rl-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="rl-body" id="rl-body"></div>
+  </div>
+</div>
+
+<div class="modal rl" id="ev-modal">
+  <div class="panel">
+    <div class="bar">
+      <span>Saved events</span>
+      <button class="rl-openall" id="ev-openall" hidden>Open all</button>
+      <button class="rl-clearall" id="ev-clearall" hidden>Remove all</button>
+      <button class="x" id="ev-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="rl-body" id="ev-body"></div>
+  </div>
+</div>

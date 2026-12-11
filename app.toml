@@ -1,0 +1,53 @@
+name = "daily-digest"
+display_name = "Daily Digest"
+icon = "icon.svg"
+priority = "user"
+program = "daily-digest"
+# Kept running with no window open: a background loop re-reads the inboxes every
+# hour (DAILY_DIGEST_REFRESH_SECONDS) so the digest is current when it is opened,
+# and a stop would lose that refresh.
+stop_when_no_windows = false
+version = "0.1.0"
+verified_template = "minds-v0.11.5"
+
+# How the program starts the app. The Gmail inboxes the digest reads are listed in
+# data/.apps/daily-digest/settings.json ({"accounts": [...]}, each connected in
+# latchkey) and merged into one digest; with no list it reads the default account.
+[run]
+command = "daily-digest"
+env = {DAILY_DIGEST_PORT = "{port:main}"}
+
+# How update-app boots a throwaway preview of this app: on a free port, over a
+# scratch copy of its data (see .agents/skills/update-app/scripts/preview_app.py).
+# The copy keeps the preview off the live store, not off Gmail: a triage click in
+# a preview still reaches the real inbox.
+[preview]
+env = {DAILY_DIGEST_PORT = "{port:main}", DAILY_DIGEST_HOST = "{host}", DAILY_DIGEST_DATA_DIR = "{copy:data}"}
+copies = {data = "data/.apps/daily-digest"}
+
+[[permissions]]
+scope = "google-gmail-api"
+permission = "google-gmail-read-all"
+note = "Reads the unread inbox, each message in full, and the label list to find the receipts label."
+
+[[permissions]]
+scope = "google-gmail-api"
+permission = "google-gmail-write-all"
+note = "Applies triage: marks read, archives, trashes and restores messages, files receipts under a label, and sends the replies and forwards written from a card."
+
+[[permissions]]
+scope = "github-rest-api"
+permission = "github-read-repos"
+note = "Optional: matches a CI-failure email to its pull request (GET /repos/<owner>/<repo>/commits/<sha>/pulls). Without it, those emails show as ordinary cards."
+
+[llm]
+method = "keyed"
+note = "Claude (Haiku by default, through litellm) reads each unread email into a category, a one-line gist, its to-dos, events and articles, and writes the status line on each pull-request card."
+
+[[adaptation]]
+summary = "The digest reads Gmail's default latchkey account unless told otherwise; with more than one Gmail account connected, latchkey needs to be told which ones to read."
+resolution = "Ask which Gmail inboxes the digest should read and write them to data/.apps/daily-digest/settings.json as {\"accounts\": [\"you@example.com\", ...]}, each connected in latchkey. One connected inbox needs nothing."
+
+[[adaptation]]
+summary = "Receipts are filed under a Gmail label named \"Receipts and invoices\"."
+resolution = "Ask what label the user files receipts under; if it differs, set DAILY_DIGEST_RECEIPTS_LABEL in the [run] env of app.toml, or create that label in Gmail."

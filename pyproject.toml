@@ -1,0 +1,46 @@
+[project]
+name = "daily-digest"
+version = "0.1.0"
+description = "AI-powered digest of your unread Gmail: categorized, summarized, and triageable"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "app-manifest",
+    "flask>=3.0",
+    "flask-sock>=0.7",
+    "werkzeug>=3.0",
+    "litellm>=1.0",
+    "html2text>=2024.2.26",
+    "jinja2>=3.1",
+    "loguru>=0.7",
+    "pydantic>=2.0",
+]
+
+[project.scripts]
+daily-digest = "daily_digest.runner:main"
+
+[build-system]
+requires = ["uv_build>=0.10,<1"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "imbue-common[testing]",
+    "playwright==1.58.0",
+    # Used by test_no_type_errors in the ratchets, pinned to the version the shell and chat use.
+    "pytest-timeout>=2.4.0",
+    "ty==0.0.85",
+]
+
+# Makes this directory ty's project; without a [tool.ty] table ty keeps searching upward.
+[tool.ty]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+markers = [
+    "browser: drives a real browser (Fortress) against an in-process server",
+    "frontend: reads the app's frontend source",
+]
+
+[tool.uv.sources]
+app-manifest = { path = "../../libs/app_manifest", editable = true }

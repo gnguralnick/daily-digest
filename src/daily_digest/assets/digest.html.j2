@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Digest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+{#- Where a unit's emails go on Dismiss / Finalize all: one pressed button. -#}
+{% macro triage(unit) %}
+<span class="triage" role="group" aria-label="Where {{ 'these emails go' if unit.message_ids|length > 1 else 'this email goes' }}">
+  <button class="keep" data-decision="keep" aria-pressed="{{ 'true' if unit.default == 'keep' else 'false' }}">Keep</button>
+  <button class="archive" data-decision="archive" aria-pressed="{{ 'true' if unit.default == 'archive' else 'false' }}">Archive</button>
+  {% if unit.offers_receipts or unit.default == 'receipts' %}<button class="receipts" data-decision="receipts" aria-pressed="{{ 'true' if unit.default == 'receipts' else 'false' }}" title="File under 'Receipts and invoices'">Receipts</button>{% endif %}
+  <button class="trash" data-decision="trash" aria-pressed="{{ 'true' if unit.default == 'trash' else 'false' }}">Trash</button>
+</span>
+{% endmacro %}
+
+{#- The attributes every triage unit carries, read by app.js. -#}
+{% macro unit_attrs(unit, section, hidden=false) -%}
+data-id="{{ unit.key }}" data-ids="{{ unit.message_ids|join(',') }}" data-section="{{ section }}" data-sender="{{ unit.sender_email }}" data-hidden="{{ '1' if hidden else '0' }}" data-title="{{ unit.emails[0].raw.subject if unit.emails else unit.title }}"
+{%- endmacro %}
+
+{#- The email's own links as buttons: its main link first, then any others. -#}
+{% macro link_buttons(p) %}
+{% if p.primary_url or p.links %}
+<div class="linkbtns">
+  {% if p.primary_url %}<a class="lbtn primary" href="{{ p.primary_url }}" target="_blank" rel="noopener">{{ p.primary_action_label or 'Open link' }} &#8599;</a>{% endif %}
+  {% for l in p.links %}<a class="lbtn" href="{{ l.url }}" target="_blank" rel="noopener">{{ l.label }} &#8599;</a>{% endfor %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{#- Everything else you can do with one email. -#}
+{% macro email_tools(de, hidden=false, with_dismiss=true) %}
+{% set r = de.raw %}{% set p = de.processed %}
+<div class="tools">
+  <a class="link" href="{{ r.gmail_url }}" target="_blank" rel="noopener">Open in Gmail &#8599;</a>
+  <button class="link view-original" data-id="{{ r.message_id }}" data-title="{{ r.subject }}">View original</button>
+  <button class="link compose-btn" data-message-id="{{ r.message_id }}" data-mode="reply" data-to="{{ r.reply_to or r.sender_email }}" data-subject="{{ r.subject.split()|join(' ') }}">Reply</button>
+  <button class="link compose-btn" data-message-id="{{ r.message_id }}" data-mode="forward" data-subject="{{ r.subject.split()|join(' ') }}">Forward</button>
+  {% if p.unsubscribe_url %}<a class="link" href="{{ p.unsubscribe_url }}" target="_blank" rel="noopener">Unsubscribe</a>{% endif %}
+  {% if r.sender_email %}<button class="link sender-toggle" data-email="{{ r.sender_email|lower }}" data-name="{{ r.sender_name }}" data-action="{{ 'unhide' if hidden else 'hide' }}" title="{{ 'Show mail from this sender in the main list again' if hidden else 'Collapse mail from this sender, now and in future digests, into Hidden senders' }}">{{ 'Unhide sender' if hidden else 'Hide sender' }}</button>{% endif %}
+  {% if show_account and r.account %}<span class="inbox-tag" title="Received in {{ r.account }}">{{ r.account }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{#- The full read of one email, shown when its line is opened. -#}
+{% macro email_detail(de, hidden=false) %}
+{% set r = de.raw %}{% set p = de.processed %}
+<div class="detail">
+  <div class="dmeta mono">{{ r.sender_name }}{% if r.sender_email and r.sender_email != r.sender_name %} &middot; {{ r.sender_email }}{% endif %} &middot; {{ r.date_display }}</div>
+  <div class="dsubject">{{ r.subject }}</div>
+  {% if p.summary %}<p class="dsummary">{{ p.summary }}</p>{% endif %}
+  {% if p.action %}<div class="todo"><b>To do:</b> {{ p.action.action_required }}{% if p.action.deadline %} <span class="dl">{{ p.action.deadline }}</span>{% endif %}</div>{% endif %}
+  {% if p.receipt and (p.receipt.amount or p.receipt.items) %}<div class="dreceipt">{% if p.receipt.amount %}<b>{{ p.receipt.amount }}</b> {% endif %}{{ p.receipt.items }}</div>{% endif %}
+  {{ link_buttons(p) }}
+  {{ email_tools(de, hidden) }}
+</div>
+{% endmacro %}
+
+{#- One triage unit as a compact line that opens to its full read. -#}
+{% macro row(unit, section, hidden=false) %}
+<article class="card row{% if unit.message_ids|length > 1 %} fold{% endif %}" {{ unit_attrs(unit, section, hidden) }}>
+  <details>
+    <summary>
+      <span class="rmain">
+        <span class="rtext"><b class="rtitle">{{ unit.title }}</b> <span class="rline">{{ unit.line }}</span></span>
+        <span class="ractions">{{ triage(unit) }}<button class="dismiss icon" title="Dismiss: file now with the chosen destination" aria-label="Dismiss">&#8594;</button></span>
+      </span>
+      {% if unit.message_ids|length > 1 %}<span class="count mono">{{ unit.message_ids|length }}</span>{% endif %}
+    </summary>
+    {% if unit.prs %}
+      {% for pr in unit.prs %}{{ pr_detail(pr) }}{% endfor %}
+    {% elif unit.emails|length == 1 %}
+      {{ email_detail(unit.emails[0], hidden) }}
+    {% else %}
+      {% for de in unit.emails %}<div class="foldmember">{{ email_detail(de, hidden) }}</div>{% endfor %}
+    {% endif %}
+  </details>
+</article>
+{% endmacro %}
+
+{% macro pr_detail(pr) %}
+{% set latest = pr.updates|last %}
+<div class="detail pr-detail">
+  <div class="dmeta mono">{{ pr.owner }}/{{ pr.repo }} #{{ pr.number }}{% if latest %} &middot; latest {{ latest.when }}{% endif %}</div>
+  <div class="dsubject"><a href="{{ pr.url }}" target="_blank" rel="noopener">{{ pr.title }}</a></div>
+  {% if pr.summary %}<p class="dsummary">{{ pr.summary }}</p>{% endif %}
+  <div class="timeline">
+    {% for u in pr.updates %}
+    <div class="tl-row">
+      <span class="tl-actor">{{ u.actor }}</span>
+      <span class="tl-what{% if u.negative %} neg{% endif %}">{{ u.reason }}{% if u.detail and 'CI' in u.reason %} on {{ u.detail }}{% endif %}</span>
+      <button class="tl-view view-original" data-id="{{ u.message_id }}" data-title="{{ pr.title }}">view</button>
+      <span class="tl-when">{{ u.when }}</span>
+    </div>
+    {% if u.detail and 'CI' not in u.reason %}<div class="tl-quote">{{ u.detail }}</div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="tools">
+    <a class="link" href="{{ pr.url }}" target="_blank" rel="noopener">Open on GitHub &#8599;</a>
+    {% if latest %}<a class="link" href="{{ latest.gmail_url }}" target="_blank" rel="noopener">Open in Gmail &#8599;</a>{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{#- A pull request with real activity: repo and number, title, current status. -#}
+{% macro pr_row(unit) %}
+{% set pr = unit.prs[0] %}
+<article class="card row pr-row" {{ unit_attrs(unit, 'work') }}>
+  <details>
+    <summary>
+      <span class="badge pr-{{ pr.state }} mono">{{ pr.state }}</span>
+      <span class="rmain">
+        <span class="rtext">
+          <span class="prnum mono">{{ pr.repo }} #{{ pr.number }}{% if pr.needs_you %} &middot; <span class="needs">needs you</span>{% endif %}{% if pr.ci_failing %} &middot; <span class="needs">CI failing</span>{% endif %}</span>
+          <b class="rtitle">{{ pr.title }}</b>
+          {% if pr.headline %}<span class="rline block">{{ pr.headline }}</span>{% endif %}
+        </span>
+        <span class="ractions">{{ triage(unit) }}<button class="dismiss icon" title="Dismiss: file now with the chosen destination" aria-label="Dismiss">&#8594;</button></span>
+      </span>
+      <span class="count mono">{{ pr.updates|length }}</span>
+    </summary>
+    {{ pr_detail(pr) }}
+  </details>
+</article>
+{% endmacro %}
+
+{#- Needs you: the full card, never folded. -#}
+{% macro need_card(unit) %}
+{% set de = unit.emails[0] %}{% set r = de.raw %}{% set p = de.processed %}
+<article class="card need" {{ unit_attrs(unit, 'needs_you') }}>
+  <div class="ch"><span class="from">{{ r.sender_name }}</span><span class="date mono">{{ r.date_display }}</span></div>
+  <h2 class="subject">{{ r.subject }}</h2>
+  {% if p.summary %}<p class="dsummary">{{ p.summary }}</p>{% endif %}
+  {% if p.action %}<div class="todo"><b>To do:</b> {{ p.action.action_required }}{% if p.action.deadline %} <span class="dl">{{ p.action.deadline }}</span>{% endif %}</div>{% endif %}
+  {% if p.events %}<div class="need-events">{% for ev in p.events %}<div class="erow">{{ event_body(ev, r.sender_name) }}</div>{% endfor %}</div>{% endif %}
+  {{ link_buttons(p) }}
+  {{ email_tools(de) }}
+  <div class="need-foot">{{ triage(unit) }}<button class="dismiss">Dismiss &#8594;</button></div>
+</article>
+{% endmacro %}
+
+{% macro event_body(ev, source) %}
+<span class="et mono">{{ ev.time or '' }}</span>
+<div class="eb">
+  {% if ev.url %}<a class="en" href="{{ ev.url }}" target="_blank" rel="noopener">{{ ev.name }}</a>{% else %}<span class="en">{{ ev.name }}</span>{% endif %}
+  <div class="el">{% if not ev.date and ev.when %}{{ ev.when }} &middot; {% endif %}{{ ev.location }}<span class="src mono">{{ source }}</span></div>
+  {% if ev.description %}<div class="ed">{{ ev.description }}</div>{% endif %}
+</div>
+{% if ev.url %}<button class="save-event" data-url="{{ ev.url }}" data-title="{{ ev.name }}" data-source="{{ source }}" data-subtitle="{{ ev.when }}{% if ev.when and ev.location %} &middot; {% endif %}{{ ev.location }}" aria-pressed="false" title="Save this event">&#9734;</button>{% endif %}
+{% endmacro %}
+
+{#- One newsletter issue: its articles, each with Read later, always open. -#}
+{% macro issue(unit) %}
+{% set de = unit.emails[0] %}{% set r = de.raw %}{% set p = de.processed %}
+<article class="card issue" {{ unit_attrs(unit, 'reading') }}>
+  <div class="ih"><span class="ititle mono">{{ r.subject }} &middot; {{ r.date_display }}</span><span class="ractions">{{ triage(unit) }}<button class="dismiss">Dismiss &#8594;</button></span></div>
+  {% if p.articles %}
+    {% for a in p.articles %}
+    <div class="arow">
+      <div class="am">
+        {% if a.url %}<a class="at" href="{{ a.url }}" target="_blank" rel="noopener">{{ a.title }}</a>{% else %}<span class="at">{{ a.title }}</span>{% endif %}
+        {% if a.description %}<div class="ad">{{ a.description }}</div>{% endif %}
+      </div>
+      {% if a.url %}<button class="readlater" data-url="{{ a.url }}" data-message-id="{{ r.message_id }}" data-title="{{ a.title }}" data-source="{{ r.sender_name }}" aria-pressed="false" title="Save to your reading list">Read later</button>{% endif %}
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="arow">
+      <div class="am">{% if p.summary %}<div class="ad lead">{{ p.summary }}</div>{% endif %}</div>
+      {% if p.article_in_body %}<button class="readlater" data-url="{{ r.gmail_url or p.primary_url }}" data-message-id="{{ r.message_id }}" data-self-article="1" data-title="{{ r.subject }}" data-source="{{ r.sender_name }}" aria-pressed="false" title="Save to your reading list (this email is the full article)">Read later</button>
+      {% elif p.primary_url %}<button class="readlater" data-url="{{ p.primary_url }}" data-message-id="{{ r.message_id }}" data-title="{{ r.subject }}" data-source="{{ r.sender_name }}" aria-pressed="false" title="Save to your reading list">Read later</button>{% endif %}
+    </div>
+  {% endif %}
+  {% if p.events %}<div class="issue-events mono">{{ p.events|length }} event{{ 's' if p.events|length != 1 }} from this issue are listed under Events</div>{% endif %}
+  <details class="more"><summary class="mono">More</summary>{% if p.articles and p.summary %}<p class="dsummary">{{ p.summary }}</p>{% endif %}{{ link_buttons(p) }}{{ email_tools(de) }}</details>
+</article>
+{% endmacro %}
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">
+      <span>Your inbox, read for you</span>
+      <span class="eyebrow-right"><span class="mono">{{ digest.generated_at }}</span></span>
+    </div>
+    <h1>Daily Digest</h1>
+  </header>
+
+  <nav class="secnav" aria-label="Jump to a section">
+    {% for s in layout.sections %}<a href="#sec-{{ s.key }}" class="mono" data-nav="{{ s.key }}">{{ s.title }} {% if s.key == 'events' %}<b>{{ s.event_count }}</b>{% else %}<b data-count-for="{{ s.key }}">{{ s.count }}</b>{% endif %}</a>{% endfor %}
+    {% if layout.hidden %}<a href="#hidden-group" class="mono" data-nav="hidden">Hidden <b id="hidden-nav-count">{{ layout.hidden|length }}</b></a>{% endif %}
+    <span class="progress-line mono" id="progress-line"></span>
+  </nav>
+
+  <div class="caught-up" id="caught-up" hidden>
+    <div class="cu-title">You're all caught up</div>
+    <div class="cu-sub">Every email in this digest has been handled.</div>
+    <button class="big-btn" id="regen-caught">Check for new mail</button>
+  </div>
+
+  <main class="stack">
+    {% for s in layout.sections %}
+    <section class="dsec" id="sec-{{ s.key }}" data-section="{{ s.key }}">
+      <div class="sh"><h2>{{ s.title }}</h2><span class="rule"></span>{% if s.note %}<span class="note">{{ s.note }}</span>{% endif %}</div>
+
+      {% if s.key == 'needs_you' %}
+        {% for u in s.units %}{{ need_card(u) }}{% endfor %}
+
+      {% elif s.key == 'work' %}
+        {% for u in s.pr_units %}{{ pr_row(u) }}{% endfor %}
+        {% for u in s.units %}{{ row(u, 'work') }}{% endfor %}
+
+      {% elif s.key == 'reading' %}
+        {% for g in s.groups %}
+        <div class="nl">
+          <div class="nlh"><b>{{ g.name }}</b><span class="count mono" data-issue-count{% if g.units|length < 2 %} hidden{% endif %}>{{ g.units|length }} issues</span></div>
+          {% for u in g.units %}{{ issue(u) }}{% endfor %}
+        </div>
+        {% endfor %}
+
+      {% elif s.key == 'events' %}
+        {% for d in s.days %}
+        <details class="day"{% if d.open %} open{% endif %}>
+          <summary><b>{{ d.label }}</b><span class="count mono">{{ d.rows|length }}</span></summary>
+          {% for er in d.rows %}<div class="erow">{{ event_body(er.event, er.source) }}</div>{% endfor %}
+        </details>
+        {% endfor %}
+        {% for g in s.groups %}
+        <div class="grp"><div class="gh mono">{{ g.name }} <span data-group-count>{{ g.units|map(attribute='message_ids')|map('length')|sum }}</span></div>{% for u in g.units %}{{ row(u, 'events') }}{% endfor %}</div>
+        {% endfor %}
+
+      {% else %}
+        {% if s.units %}<div class="grp">{% for u in s.units %}{{ row(u, s.key) }}{% endfor %}</div>{% endif %}
+        {% for g in s.groups %}
+        <div class="grp"><div class="gh mono">{{ g.name }} <span data-group-count>{{ g.units|map(attribute='message_ids')|map('length')|sum }}</span></div>{% for u in g.units %}{{ row(u, s.key) }}{% endfor %}</div>
+        {% endfor %}
+      {% endif %}
+    </section>
+    {% endfor %}
+
+    <details class="hidden-group" id="hidden-group"{% if not layout.hidden %} hidden{% endif %}>
+      <summary><span class="hg-label">Hidden senders</span> <span class="n" id="hidden-count">{{ layout.hidden|length }}</span><span class="rule"></span></summary>
+      <div class="hidden-stack grp" id="hidden-stack">
+        {% for u in layout.hidden %}{{ row(u, 'hidden', true) }}{% endfor %}
+      </div>
+    </details>
+  </main>
+
+  <div class="finalize-row" id="finalize-row">
+    <button class="finalize-btn" id="finalize-all">Finalize all remaining</button>
+    <span class="finalize-hint">Sends each remaining email to its chosen destination in one pass.</span>
+    <span class="finalize-error" id="finalize-error" role="alert" hidden></span>
+  </div>
+
+  <p class="footer-note">
+    Generated {{ digest.generated_at }} &middot; {% if digest.processed_count >= digest.total_unread %}{{ digest.total_unread }} unread{% else %}{{ digest.processed_count }} of {{ digest.total_unread }} unread{% endif %} &middot; {{ digest.model }} &middot; ${{ '%.4f'|format(digest.cost_usd) }}
+    <button class="regen" id="regen">Regenerate</button>
+    <span class="regen-error" id="regen-error" role="alert" hidden></span>
+  </p>
+</div>
+
+<div class="modal" id="modal">
+  <div class="panel">
+    <div class="bar">
+      <span id="modal-title">Original message</span>
+      <button class="x" id="modal-close" aria-label="Close">&times;</button>
+    </div>
+    <iframe id="modal-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+  </div>
+</div>
+
+<div class="modal compose-modal" id="compose-modal">
+  <form class="panel compose-panel" id="compose-form">
+    <div class="bar">
+      <span id="compose-title">Reply</span>
+      <button type="button" class="x" id="compose-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="compose-fields">
+      <label>To <input type="text" id="compose-to" autocomplete="off" placeholder="name@example.com, ..."></label>
+      <label>Subject <input type="text" id="compose-subject" autocomplete="off"></label>
+      <textarea id="compose-body" rows="9" placeholder="Write your message"></textarea>
+      <div class="compose-note" id="compose-note">The original email is quoted below your message.</div>
+    </div>
+    <div class="compose-actions">
+      <span class="compose-error" id="compose-error" role="alert" hidden></span>
+      <button type="button" class="compose-cancel" id="compose-cancel">Cancel</button>
+      <button type="submit" class="compose-send" id="compose-send">Send</button>
+    </div>
+  </form>
+</div>
+
+{% include "reading_modal.html" %}
+<div class="undo-tray" id="undo-tray" aria-live="polite"></div>
+<script src="app.js"></script>
+<script type="module">
+  import { connectToShell } from "/_static/app_contract.js";
+  import { installElementContextMenu } from "/_static/context_menu.js";
+  let handshake = null;
+  const connection = connectToShell({
+    onHandshake: received => {
+      handshake = received;
+      connection.location(location.pathname + location.search, document.title);
+    },
+  });
+  installElementContextMenu({ connection, handshake: () => handshake });
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Digest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-generating="{{ 'true' if generating else 'false' }}">
+<div class="wrap">
+  <header class="masthead">
+    <div class="eyebrow">
+      <span>Your inbox, read for you</span>
+      <span class="eyebrow-right">
+        <span class="mono" id="unread-count">{% if unread is not none %}{{ unread }} UNREAD{% endif %}</span>
+      </span>
+    </div>
+    <h1>Daily Digest</h1>
+  </header>
+
+  <section class="status">
+    <p class="overview">
+      Daily Digest reads your unread Gmail, sorts it into what needs you and what's
+      just for reading, and lets you clear it in one pass. Nothing leaves your inbox
+      until you say so.
+    </p>
+
+    <button class="big-btn" id="generate">Generate today's digest</button>
+
+    <div class="stage" id="stage" style="display:none">
+      <span class="spinner"></span>
+      <span id="stage-text">Starting&hellip;</span>
+    </div>
+    <div class="err" id="err" style="display:none"></div>
+  </section>
+</div>
+{% include "reading_modal.html" %}
+<script src="app.js"></script>
+<script type="module">
+  import { connectToShell } from "/_static/app_contract.js";
+  import { installElementContextMenu } from "/_static/context_menu.js";
+  let handshake = null;
+  const connection = connectToShell({
+    onHandshake: received => {
+      handshake = received;
+      connection.location(location.pathname + location.search, document.title);
+    },
+  });
+  installElementContextMenu({ connection, handshake: () => handshake });
+</script>
+</body>
+</html>
